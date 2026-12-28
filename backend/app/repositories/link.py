@@ -84,6 +84,7 @@ async def claim_click(
             ),
         )
         .values(click_count=ShortLink.click_count + 1)
+        .execution_options(synchronize_session=False)
     )
     result = await db.execute(statement)
     return result.rowcount == 1

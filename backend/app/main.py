@@ -6,11 +6,14 @@ from typing import Annotated
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
+from app.core.workspace_errors import WorkspaceApiError
 from app.db.session import make_engine, make_session_factory
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -83,8 +86,48 @@ from app.routes import auth as auth_router
 from app.routes import health as health_router
 from app.routes import links as links_router
 from app.routes import redirect as redirect_router
+from app.routes import workspace as workspace_router
+
+
+@app.exception_handler(WorkspaceApiError)
+async def workspace_error_handler(
+    _request: Request,
+    exc: WorkspaceApiError,
+) -> JSONResponse:
+    content: dict[str, object] = {"detail": exc.detail}
+    if exc.field:
+        content["field"] = exc.field
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    _request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    from app.services.workspace import LINK_FIELD_MAP
+
+    errors = exc.errors()
+    content: dict[str, str] = {"detail": "Invalid request payload."}
+    if errors:
+        first = errors[0]
+        loc = [
+            str(part)
+            for part in first.get("loc", ())
+            if part not in ("body", "query", "path")
+        ]
+        detail_msg = str(first.get("msg", "Invalid value."))
+        if detail_msg.startswith("Value error, "):
+            detail_msg = detail_msg[len("Value error, ") :]
+        content["detail"] = detail_msg
+        field = LINK_FIELD_MAP.get(loc[-1]) if loc else None
+        if field:
+            content["field"] = field
+    return JSONResponse(status_code=422, content=content)
+
 
 app.include_router(health_router.router)
 app.include_router(auth_router.router, prefix="/api/v1")
 app.include_router(links_router.router, prefix="/api/v1")
+app.include_router(workspace_router.router, prefix="/api/v1")
 app.include_router(redirect_router.router)
