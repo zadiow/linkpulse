@@ -24,7 +24,10 @@ from app.schemas.link import ShortLinkCreate, ShortLinkUpdate
 async def generate_unique_code(db: AsyncSession) -> str:
     for _ in range(settings.MAX_CODE_GENERATION_ATTEMPTS):
         code = base62.generate_code(settings.SHORT_CODE_LENGTH)
-        if await link_repository.get_by_code(db, code) is None:
+        existing = await link_repository.get_by_code(
+            db, code, include_deleted=True
+        )
+        if existing is None:
             return code
     raise RuntimeError("Unable to generate a unique short code.")
 
@@ -35,7 +38,10 @@ async def create_short_link(
     data: ShortLinkCreate,
 ) -> ShortLink:
     if data.code is not None:
-        if await link_repository.get_by_code(db, data.code) is not None:
+        existing = await link_repository.get_by_code(
+            db, data.code, include_deleted=True
+        )
+        if existing is not None:
             raise ValueError("Alias is already in use.")
         code = data.code
     else:

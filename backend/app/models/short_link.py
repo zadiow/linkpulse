@@ -93,6 +93,11 @@ class ShortLink(Base):
         nullable=False,
     )
 
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     owner: Mapped["User"] = relationship(
         back_populates="links",
     )

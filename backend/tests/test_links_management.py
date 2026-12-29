@@ -1,4 +1,9 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+
+from app.models.short_link import ShortLink
 
 
 def auth_headers(test_client, *, email="alice@example.com", username="alice"):
@@ -52,7 +57,7 @@ def test_list_links_is_paginated(client):
 
 
 def test_update_and_delete_link(client):
-    test_client, _factory = client
+    test_client, factory = client
     headers = auth_headers(test_client)
     create_link(test_client, headers, "editable")
 
@@ -83,6 +88,53 @@ def test_update_and_delete_link(client):
     assert (
         test_client.get("/api/v1/links", headers=headers).json()["total"] == 0
     )
+    assert (
+        test_client.patch(
+            "/api/v1/links/editable",
+            headers=headers,
+            json={"is_active": True},
+        ).status_code
+        == 404
+    )
+    assert (
+        test_client.delete(
+            "/api/v1/links/editable", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        test_client.get(
+            "/api/v1/links/editable/stats", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        test_client.get(
+            "/api/v1/links/editable/qr", headers=headers
+        ).status_code
+        == 404
+    )
+
+    reused = test_client.post(
+        "/api/v1/links",
+        headers=headers,
+        json={
+            "destination_url": "https://example.com/reused",
+            "code": "editable",
+        },
+    )
+    assert reused.status_code == 409
+
+    async def fetch_row():
+        async with factory() as db:
+            return await db.scalar(
+                select(ShortLink).where(ShortLink.code == "editable")
+            )
+
+    row = asyncio.run(fetch_row())
+    assert row is not None
+    assert row.deleted_at is not None
+    assert row.is_active is False
 
 
 def test_update_can_clear_expiry_and_quota(client):

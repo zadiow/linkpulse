@@ -13,7 +13,10 @@ async def get_link_by_id(
     db: AsyncSession,
     link_id: UUID,
 ) -> ShortLink | None:
-    statement = select(ShortLink).where(ShortLink.id == link_id)
+    statement = select(ShortLink).where(
+        ShortLink.id == link_id,
+        ShortLink.deleted_at.is_(None),
+    )
     return await db.scalar(statement)
 
 
@@ -23,7 +26,10 @@ async def list_all_by_user(
 ) -> list[ShortLink]:
     statement = (
         select(ShortLink)
-        .where(ShortLink.user_id == user_id)
+        .where(
+            ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
+        )
         .order_by(ShortLink.created_at.desc(), ShortLink.code.asc())
     )
     return list((await db.scalars(statement)).all())
@@ -43,6 +49,7 @@ async def count_clicks(
         .join(ShortLink, Click.link_id == ShortLink.id)
         .where(
             ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
             Click.clicked_at >= since,
             Click.clicked_at <= until,
         )
@@ -66,6 +73,7 @@ async def list_click_timestamps(
         .join(ShortLink, Click.link_id == ShortLink.id)
         .where(
             ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
             Click.clicked_at >= since,
             Click.clicked_at <= until,
         )
@@ -90,6 +98,7 @@ async def count_by_column(
         .join(ShortLink, Click.link_id == ShortLink.id)
         .where(
             ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
             Click.clicked_at >= since,
             Click.clicked_at <= until,
         )
@@ -114,6 +123,7 @@ async def count_clicks_by_link(
         .join(ShortLink, Click.link_id == ShortLink.id)
         .where(
             ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
             Click.clicked_at >= since,
             Click.clicked_at <= until,
         )
@@ -133,7 +143,10 @@ async def list_recent_clicks(
     statement = (
         select(Click, ShortLink)
         .join(ShortLink, Click.link_id == ShortLink.id)
-        .where(ShortLink.user_id == user_id)
+        .where(
+            ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
+        )
         .order_by(Click.clicked_at.desc())
         .limit(limit)
     )

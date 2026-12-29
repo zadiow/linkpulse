@@ -240,6 +240,30 @@ def test_workspace_links_crud_and_validation(client):
         ).status_code
         == 404
     )
+    assert (
+        test_client.get(
+            "/api/v1/workspace/links/my-launch",
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    check_deleted = test_client.get(
+        "/api/v1/workspace/links/check-alias",
+        headers=headers,
+        params={"alias": "my-launch"},
+    )
+    assert check_deleted.status_code == 200
+    assert check_deleted.json()["available"] is False
+    recreate = test_client.post(
+        "/api/v1/workspace/links",
+        headers=headers,
+        json={
+            "destinationUrl": "https://example.com/other",
+            "alias": "my-launch",
+        },
+    )
+    assert recreate.status_code == 409
+    assert recreate.json()["field"] == "alias"
 
 
 def test_workspace_analytics_endpoints(client):

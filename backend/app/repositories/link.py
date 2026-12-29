@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
@@ -7,8 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.short_link import ShortLink
 
 
-async def get_by_code(db: AsyncSession, code: str) -> ShortLink | None:
+async def get_by_code(
+    db: AsyncSession,
+    code: str,
+    *,
+    include_deleted: bool = False,
+) -> ShortLink | None:
     statement = select(ShortLink).where(ShortLink.code == code)
+    if not include_deleted:
+        statement = statement.where(ShortLink.deleted_at.is_(None))
     return await db.scalar(statement)
 
 
@@ -42,7 +49,10 @@ async def list_by_user(
 ) -> list[ShortLink]:
     statement = (
         select(ShortLink)
-        .where(ShortLink.user_id == user_id)
+        .where(
+            ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
+        )
         .order_by(ShortLink.created_at.desc(), ShortLink.id.desc())
         .offset(skip)
         .limit(limit)
@@ -54,13 +64,17 @@ async def count_by_user(db: AsyncSession, user_id: UUID) -> int:
     statement = (
         select(func.count())
         .select_from(ShortLink)
-        .where(ShortLink.user_id == user_id)
+        .where(
+            ShortLink.user_id == user_id,
+            ShortLink.deleted_at.is_(None),
+        )
     )
     return int(await db.scalar(statement) or 0)
 
 
 async def delete(db: AsyncSession, link: ShortLink) -> None:
-    await db.delete(link)
+    link.deleted_at = datetime.now(UTC)
+    link.is_active = False
     await db.flush()
 
 
@@ -73,6 +87,7 @@ async def claim_click(
         update(ShortLink)
         .where(
             ShortLink.id == link_id,
+            ShortLink.deleted_at.is_(None),
             ShortLink.is_active.is_(True),
             or_(
                 ShortLink.expires_at.is_(None),

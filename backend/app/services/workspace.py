@@ -259,7 +259,9 @@ async def check_alias_availability(
             "available": False,
             "reason": str(error),
         }
-    existing = await link_repository.get_by_code(db, cleaned)
+    existing = await link_repository.get_by_code(
+        db, cleaned, include_deleted=True
+    )
     return {
         "alias": cleaned,
         "available": existing is None,
@@ -345,7 +347,9 @@ async def update_workspace_link(
                 validate_custom_code(new_alias)
             except ValueError as error:
                 raise WorkspaceApiError(422, str(error), field="alias") from error
-            existing = await link_repository.get_by_code(db, new_alias)
+            existing = await link_repository.get_by_code(
+                db, new_alias, include_deleted=True
+            )
             if existing is not None and existing.id != link.id:
                 raise WorkspaceApiError(
                     409,

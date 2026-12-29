@@ -88,7 +88,11 @@ async def seed() -> None:
                 users[item["email"]] = user
 
             for item in DEMO_LINKS:
-                link = await link_repository.get_by_code(db, item["code"])
+                link = await link_repository.get_by_code(
+                    db, item["code"], include_deleted=True
+                )
+                if link is not None and link.deleted_at is not None:
+                    continue
                 if link is None:
                     link = await link_repository.create(
                         db,
