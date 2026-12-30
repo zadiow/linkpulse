@@ -68,8 +68,10 @@ def geolocate(
     if not ip:
         return None, None
     try:
-        ip_address(ip)
+        address = ip_address(ip)
     except ValueError:
+        return None, None
+    if not address.is_global:
         return None, None
 
     store = cache if cache is not None else geo_cache

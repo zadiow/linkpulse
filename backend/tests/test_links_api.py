@@ -133,3 +133,29 @@ def test_generated_code_is_base62(client):
     code = response.json()["code"]
     assert len(code) == 7
     assert set(code).issubset(set(base62.ALPHABET))
+
+
+def test_random_code_retries_on_insert_collision(client, monkeypatch):
+    test_client, _factory = client
+    headers = auth_headers(test_client)
+
+    first = test_client.post(
+        "/api/v1/links",
+        headers=headers,
+        json={
+            "destination_url": "https://example.com/one",
+            "code": "collide",
+        },
+    )
+    assert first.status_code == 201
+
+    codes = iter(["collide", "unique7"])
+    monkeypatch.setattr(base62, "generate_code", lambda _length: next(codes))
+
+    retried = test_client.post(
+        "/api/v1/links",
+        headers=headers,
+        json={"destination_url": "https://example.com/two"},
+    )
+    assert retried.status_code == 201
+    assert retried.json()["code"] == "unique7"

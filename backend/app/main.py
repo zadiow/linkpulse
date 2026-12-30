@@ -117,8 +117,7 @@ async def request_validation_error_handler(
             if part not in ("body", "query", "path")
         ]
         detail_msg = str(first.get("msg", "Invalid value."))
-        if detail_msg.startswith("Value error, "):
-            detail_msg = detail_msg[len("Value error, ") :]
+        detail_msg = detail_msg.removeprefix("Value error, ")
         content["detail"] = detail_msg
         field = LINK_FIELD_MAP.get(loc[-1]) if loc else None
         if field:

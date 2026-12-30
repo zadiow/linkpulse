@@ -60,6 +60,11 @@ async def create_link(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
         ) from error
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error),
+        ) from error
     return to_response(link)
 
 
@@ -139,7 +144,14 @@ async def update_link(
         link = await link_service.get_owned_link(db, code, user)
     except (LinkForbiddenError, LinkNotFoundError) as error:
         raise ownership_error(error) from error
-    return to_response(await link_service.update_link(db, link, data))
+    try:
+        updated = await link_service.update_link(db, link, data)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(error),
+        ) from error
+    return to_response(updated)
 
 
 @router.delete(

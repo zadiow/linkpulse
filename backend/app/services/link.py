@@ -43,28 +43,48 @@ async def create_short_link(
         )
         if existing is not None:
             raise ValueError("Alias is already in use.")
-        code = data.code
-    else:
-        code = await generate_unique_code(db)
+        try:
+            link = await link_repository.create(
+                db,
+                user_id=user.id,
+                code=data.code,
+                destination_url=data.destination_url,
+                expires_at=data.expires_at,
+                max_clicks=data.max_clicks,
+            )
+            await db.commit()
+            await db.refresh(link)
+            return link
+        except IntegrityError:
+            await db.rollback()
+            raise ValueError("Alias is already in use.") from None
+        except Exception:
+            await db.rollback()
+            raise
 
-    try:
-        link = await link_repository.create(
-            db,
-            user_id=user.id,
-            code=code,
-            destination_url=data.destination_url,
-            expires_at=data.expires_at,
-            max_clicks=data.max_clicks,
-        )
-        await db.commit()
-        await db.refresh(link)
-        return link
-    except IntegrityError:
-        await db.rollback()
-        raise ValueError("Alias is already in use.") from None
-    except Exception:
-        await db.rollback()
-        raise
+    user_id = user.id
+    for _ in range(settings.MAX_CODE_GENERATION_ATTEMPTS):
+        code = base62.generate_code(settings.SHORT_CODE_LENGTH)
+        try:
+            link = await link_repository.create(
+                db,
+                user_id=user_id,
+                code=code,
+                destination_url=data.destination_url,
+                expires_at=data.expires_at,
+                max_clicks=data.max_clicks,
+            )
+            await db.commit()
+            await db.refresh(link)
+            return link
+        except IntegrityError:
+            await db.rollback()
+            continue
+        except Exception:
+            await db.rollback()
+            raise
+
+    raise RuntimeError("Unable to generate a unique short code.")
 
 
 async def get_owned_link(
@@ -101,8 +121,20 @@ async def update_link(
     db: AsyncSession,
     link: ShortLink,
     data: ShortLinkUpdate,
+    *,
+    new_code: str | None = None,
 ) -> ShortLink:
     fields = data.model_fields_set
+    if (
+        "max_clicks" in fields
+        and data.max_clicks is not None
+        and data.max_clicks < link.click_count
+    ):
+        raise ValueError(
+            "Max clicks cannot be lower than the current click count."
+        )
+    if new_code is not None:
+        link.code = new_code
     if "destination_url" in fields and data.destination_url is not None:
         link.destination_url = data.destination_url
     if "expires_at" in fields:
@@ -111,9 +143,16 @@ async def update_link(
         link.max_clicks = data.max_clicks
     if "is_active" in fields and data.is_active is not None:
         link.is_active = data.is_active
-    await db.commit()
-    await db.refresh(link)
-    return link
+    try:
+        await db.commit()
+        await db.refresh(link)
+        return link
+    except IntegrityError:
+        await db.rollback()
+        raise ValueError("Alias is already in use.") from None
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def delete_link(db: AsyncSession, link: ShortLink) -> None:

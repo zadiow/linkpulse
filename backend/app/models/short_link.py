@@ -35,6 +35,10 @@ class ShortLink(Base):
             "click_count >= 0",
             name="check_click_count_nonnegative",
         ),
+        CheckConstraint(
+            "max_clicks IS NULL OR click_count <= max_clicks",
+            name="check_quota_not_exceeded",
+        ),
         Index(
             "ix_short_links_user_created",
             "user_id",

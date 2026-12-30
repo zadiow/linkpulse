@@ -50,6 +50,22 @@ def test_geolocate_skips_invalid_or_missing_ip():
     assert calls == []
 
 
+def test_geolocate_skips_private_and_loopback_ips():
+    calls = []
+    cache = TTLCache()
+    for ip in (
+        "127.0.0.1",
+        "::1",
+        "10.0.0.5",
+        "192.168.1.10",
+        "169.254.169.254",
+    ):
+        assert analytics.geolocate(
+            ip, fetcher=lambda addr: calls.append(addr), cache=cache
+        ) == (None, None)
+    assert calls == []
+
+
 def test_geolocate_caches_results():
     calls = []
 

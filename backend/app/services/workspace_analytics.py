@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.link_policy import as_utc
 from app.core.workspace_errors import WorkspaceApiError
@@ -153,7 +153,9 @@ def _referrer_label(value: str | None) -> str:
     if not value or not value.strip() or value.strip().lower() == "direct":
         return "Direct"
     raw = value.strip()
-    candidate = raw if raw.startswith(("http://", "https://")) else f"https://{raw}"
+    candidate = (
+        raw if raw.startswith(("http://", "https://")) else f"https://{raw}"
+    )
     try:
         host = urlsplit(candidate).netloc.lower().split(":")[0]
     except ValueError:
@@ -213,7 +215,9 @@ async def get_summary(
         and compute_status(link) == "ACTIVE"
         and now < as_utc(link.expires_at) <= horizon
     )
-    has_any_clicks = total_clicks > 0 or any(link.click_count > 0 for link in links)
+    has_any_clicks = total_clicks > 0 or any(
+        link.click_count > 0 for link in links
+    )
 
     return {
         "totalClicks": total_clicks,
@@ -265,10 +269,7 @@ async def get_timeseries(
         if 0 <= index < count:
             buckets[index] += 1
 
-    return [
-        {"label": labels[i], "clicks": buckets[i]}
-        for i in range(count)
-    ]
+    return [{"label": labels[i], "clicks": buckets[i]} for i in range(count)]
 
 
 async def get_breakdown(
@@ -302,10 +303,16 @@ async def get_breakdown(
         elif dimension == "referrer":
             label = _referrer_label(raw_value)
         else:
-            label = raw_value.strip() if raw_value and raw_value.strip() else "Unknown"
+            label = (
+                raw_value.strip()
+                if raw_value and raw_value.strip()
+                else "Unknown"
+            )
         aggregated[label] = aggregated.get(label, 0) + count
 
-    ordered = sorted(aggregated.items(), key=lambda item: (-item[1], item[0]))[:8]
+    ordered = sorted(aggregated.items(), key=lambda item: (-item[1], item[0]))[
+        :8
+    ]
     result: list[dict[str, Any]] = []
     for label, value in ordered:
         entry: dict[str, Any] = {"name": label, "value": value}
@@ -355,8 +362,10 @@ async def get_recent_clicks(
 ) -> list[dict[str, Any]]:
     link_id = await resolve_owned_link_id(db, link_ref, user)
     safe_limit = max(1, min(limit, 100))
-    rows: list[tuple[Click, ShortLink]] = await workspace_repository.list_recent_clicks(
-        db, user.id, limit=safe_limit, link_id=link_id
+    rows: list[tuple[Click, ShortLink]] = (
+        await workspace_repository.list_recent_clicks(
+            db, user.id, limit=safe_limit, link_id=link_id
+        )
     )
     return [
         {

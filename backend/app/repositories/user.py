@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -18,7 +18,8 @@ async def get_user_by_email(
     db: AsyncSession,
     email: str,
 ) -> User | None:
-    statement = select(User).where(User.email == email)
+    normalized = email.strip().lower()
+    statement = select(User).where(func.lower(User.email) == normalized)
     return await db.scalar(statement)
 
 
@@ -39,7 +40,7 @@ async def create_user(
 ) -> User:
     new_user = User(
         username=username,
-        email=email,
+        email=email.strip().lower(),
         hashed_password=hashed_password,
     )
     db.add(new_user)

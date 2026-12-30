@@ -61,9 +61,9 @@ def test_openapi_registers_all_expected_endpoints(client):
     for path, methods in expected.items():
         assert path in paths, f"Missing path in OpenAPI: {path}"
         registered = {m.lower() for m in paths[path]}
-        assert methods <= registered, (
-            f"Missing {methods - registered} on {path}"
-        )
+        assert (
+            methods <= registered
+        ), f"Missing {methods - registered} on {path}"
 
 
 def test_full_lifecycle_soft_delete_and_alias_rename(client):
@@ -85,9 +85,13 @@ def test_full_lifecycle_soft_delete_and_alias_rename(client):
     )
     assert login.status_code == 200
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-    assert test_client.get("/api/v1/auth/me", headers=headers).status_code == 200
     assert (
-        test_client.get("/api/v1/workspace/auth/me", headers=headers).status_code
+        test_client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    )
+    assert (
+        test_client.get(
+            "/api/v1/workspace/auth/me", headers=headers
+        ).status_code
         == 200
     )
 
@@ -129,11 +133,20 @@ def test_full_lifecycle_soft_delete_and_alias_rename(client):
     gone = test_client.get("/e2e-first", follow_redirects=False)
     assert gone.status_code == 410
 
+    # Cannot lower maxClicks below recorded click count via workspace API
+    lower = test_client.patch(
+        f"/api/v1/workspace/links/{first_id}",
+        headers=headers,
+        json={"maxClicks": 1},
+    )
+    assert lower.status_code == 422
+    assert lower.json()["field"] == "maxClicks"
+
     # Check QR + stats on core API
     assert (
-        test_client.get("/api/v1/links/e2e-first/stats", headers=headers).json()[
-            "total_clicks"
-        ]
+        test_client.get(
+            "/api/v1/links/e2e-first/stats", headers=headers
+        ).json()["total_clicks"]
         == 2
     )
     qr = test_client.get("/api/v1/links/e2e-first/qr", headers=headers)
@@ -165,7 +178,10 @@ def test_full_lifecycle_soft_delete_and_alias_rename(client):
     )
     assert deleted.status_code == 200
     assert deleted.json() == {"deleted": True, "id": first_id}
-    assert test_client.get("/e2e-first", follow_redirects=False).status_code == 404
+    assert (
+        test_client.get("/e2e-first", follow_redirects=False).status_code
+        == 404
+    )
 
     # Analytics exclude soft-deleted link (only second link's 1 click remains)
     summary_after = test_client.get(
@@ -205,7 +221,11 @@ def test_full_lifecycle_soft_delete_and_alias_rename(client):
     )
     assert rename_ok.status_code == 200
     assert rename_ok.json()["alias"] == "e2e-renamed"
-    assert test_client.get("/e2e-second", follow_redirects=False).status_code == 404
     assert (
-        test_client.get("/e2e-renamed", follow_redirects=False).status_code == 302
+        test_client.get("/e2e-second", follow_redirects=False).status_code
+        == 404
+    )
+    assert (
+        test_client.get("/e2e-renamed", follow_redirects=False).status_code
+        == 302
     )

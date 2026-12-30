@@ -377,7 +377,16 @@ def test_workspace_analytics_endpoints(client):
     assert clicks[0]["linkId"] == second["id"]
     assert clicks[0]["alias"] == "secondlink"
     for click in clicks:
-        assert {"id", "linkId", "alias", "timestamp", "country", "flag", "browser", "referrer"} <= set(click)
+        assert {
+            "id",
+            "linkId",
+            "alias",
+            "timestamp",
+            "country",
+            "flag",
+            "browser",
+            "referrer",
+        } <= set(click)
 
     legacy_list = test_client.get("/api/v1/links", headers=headers)
     assert legacy_list.status_code == 200

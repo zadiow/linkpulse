@@ -58,8 +58,7 @@ def _first_validation_error(
     loc = first.get("loc", ())
     field = field_map.get(str(loc[0])) if loc else None
     message = str(first.get("msg", "Invalid value."))
-    if message.startswith("Value error, "):
-        message = message[len("Value error, ") :]
+    message = message.removeprefix("Value error, ")
     return WorkspaceApiError(422, message, field=field)
 
 
@@ -76,7 +75,9 @@ def compute_status(link: ShortLink) -> str:
 def serialize_link(link: ShortLink) -> dict[str, Any]:
     created_at = as_utc(link.created_at or datetime.now(UTC)).isoformat()
     expires_at = (
-        as_utc(link.expires_at).isoformat() if link.expires_at is not None else None
+        as_utc(link.expires_at).isoformat()
+        if link.expires_at is not None
+        else None
     )
     return {
         "id": str(link.id),
@@ -162,15 +163,23 @@ async def _unique_username(
             return candidate
         suffix = str(index)
         candidate = f"{base[: 50 - len(suffix)]}{suffix}"
-    raise WorkspaceApiError(409, "Username is already taken.", field="username")
+    raise WorkspaceApiError(
+        409, "Username is already taken.", field="username"
+    )
 
 
 async def register_workspace_user(
     db: AsyncSession,
     payload: WorkspaceRegisterRequest,
 ) -> tuple[User, str]:
-    explicit_username = payload.username is not None and bool(payload.username.strip())
-    raw_base = payload.username.strip() if explicit_username else _username_base(payload)
+    explicit_username = payload.username is not None and bool(
+        payload.username.strip()
+    )
+    raw_base = (
+        payload.username.strip()
+        if explicit_username
+        else _username_base(payload)
+    )
     username = await _unique_username(db, raw_base, explicit_username)
 
     try:
@@ -298,6 +307,8 @@ async def create_workspace_link(
         message = str(error)
         field = "alias" if "alias" in message.lower() else None
         raise WorkspaceApiError(409, message, field=field) from error
+    except RuntimeError as error:
+        raise WorkspaceApiError(503, str(error)) from error
     return serialize_link(link)
 
 
@@ -310,7 +321,10 @@ async def update_workspace_link(
     update_kwargs: dict[str, Any] = {}
 
     if "destination_url" in fields:
-        if payload.destination_url is None or not payload.destination_url.strip():
+        if (
+            payload.destination_url is None
+            or not payload.destination_url.strip()
+        ):
             raise WorkspaceApiError(
                 422,
                 "Destination URL is required.",
@@ -340,13 +354,16 @@ async def update_workspace_link(
     if "is_active" in fields and payload.is_active is not None:
         update_kwargs["is_active"] = payload.is_active
 
+    new_code: str | None = None
     if "alias" in fields and payload.alias and payload.alias.strip():
         new_alias = payload.alias.strip()
         if new_alias != link.code:
             try:
                 validate_custom_code(new_alias)
             except ValueError as error:
-                raise WorkspaceApiError(422, str(error), field="alias") from error
+                raise WorkspaceApiError(
+                    422, str(error), field="alias"
+                ) from error
             existing = await link_repository.get_by_code(
                 db, new_alias, include_deleted=True
             )
@@ -356,12 +373,20 @@ async def update_workspace_link(
                     "Alias is already in use.",
                     field="alias",
                 )
-            link.code = new_alias
+            new_code = new_alias
 
     try:
         data = ShortLinkUpdate(**update_kwargs)
     except ValidationError as exc:
         raise _first_validation_error(exc, LINK_FIELD_MAP) from exc
 
-    updated = await link_service.update_link(db, link, data)
+    try:
+        updated = await link_service.update_link(
+            db, link, data, new_code=new_code
+        )
+    except ValueError as error:
+        message = str(error)
+        if "alias" in message.lower():
+            raise WorkspaceApiError(409, message, field="alias") from error
+        raise WorkspaceApiError(422, message, field="maxClicks") from error
     return serialize_link(updated)

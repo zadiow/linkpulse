@@ -52,3 +52,36 @@ def test_duplicate_registration_conflicts(client):
         test_client.post("/api/v1/auth/register", json=payload).status_code
         == 409
     )
+
+
+def test_email_uniqueness_and_login_are_case_insensitive(client):
+    test_client, _factory = client
+    created = test_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "alice",
+            "email": "Alice@Example.com",
+            "password": "pass12345",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["email"] == "alice@example.com"
+
+    dup = test_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "alice2",
+            "email": "ALICE@example.com",
+            "password": "pass12345",
+        },
+    )
+    assert dup.status_code == 409
+
+    login = test_client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "ALICE@EXAMPLE.COM",
+            "password": "pass12345",
+        },
+    )
+    assert login.status_code == 200

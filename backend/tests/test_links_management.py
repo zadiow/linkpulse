@@ -159,6 +159,33 @@ def test_update_can_clear_expiry_and_quota(client):
     assert response.json()["max_clicks"] is None
 
 
+def test_cannot_lower_max_clicks_below_click_count(client):
+    test_client, _factory = client
+    headers = auth_headers(test_client)
+    create_link(test_client, headers, "quotatest", max_clicks=5)
+
+    for _ in range(3):
+        assert (
+            test_client.get("/quotatest", follow_redirects=False).status_code
+            == 302
+        )
+
+    too_low = test_client.patch(
+        "/api/v1/links/quotatest",
+        headers=headers,
+        json={"max_clicks": 2},
+    )
+    assert too_low.status_code == 422
+
+    exact = test_client.patch(
+        "/api/v1/links/quotatest",
+        headers=headers,
+        json={"max_clicks": 3},
+    )
+    assert exact.status_code == 200
+    assert exact.json()["max_clicks"] == 3
+
+
 def test_update_and_delete_enforce_ownership(client):
     test_client, _factory = client
     owner = auth_headers(test_client)
