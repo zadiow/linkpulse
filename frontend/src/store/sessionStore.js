@@ -128,7 +128,7 @@ export function useSession() {
   return {
     user: snapshot.user,
     token: snapshot.token,
-    isAuthenticated: Boolean(snapshot.user && snapshot.token),
+    isAuthenticated: Boolean(snapshot.user),
     setSession,
     clearSession,
   };

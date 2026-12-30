@@ -1,24 +1,7 @@
-import { PUBLIC_SHORT_URL, SHORT_DOMAIN } from './formatters';
+import { SHORT_DOMAIN } from './formatters';
 
-const ALIAS_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/;
-const SHORT_HOSTNAME = (() => {
-  try {
-    return new URL(PUBLIC_SHORT_URL).hostname.toLowerCase();
-  } catch {
-    return '';
-  }
-})();
-const SELF_HOSTS = new Set(
-  [
-    SHORT_DOMAIN,
-    `www.${SHORT_DOMAIN}`,
-    SHORT_HOSTNAME,
-    'localhost',
-    'localhost.localdomain',
-    'linkpulse.dev',
-    'www.linkpulse.dev',
-  ].filter(Boolean)
-);
+const ALIAS_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{1,31}$/;
+const SELF_HOSTS = new Set([SHORT_DOMAIN, `www.${SHORT_DOMAIN}`, 'linkpulse.dev', 'www.linkpulse.dev']);
 
 /**
  * Validate a destination URL:
@@ -44,13 +27,7 @@ export function validateDestinationUrl(raw) {
 
   const host = parsed.hostname.toLowerCase();
   const currentHost = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
-  const isLoopback = host === '127.0.0.1' || host === '::1' || host === '[::1]';
-  if (
-    SELF_HOSTS.has(host) ||
-    (SHORT_HOSTNAME && host === SHORT_HOSTNAME) ||
-    isLoopback ||
-    (currentHost && host === currentHost && (parsed.pathname.startsWith('/l/') || !parsed.port || parsed.port === '8000'))
-  ) {
+  if (SELF_HOSTS.has(host) || (currentHost && host === currentHost && parsed.pathname.startsWith('/l/'))) {
     return 'Link cannot point to LinkPulse itself (redirect loop detected).';
   }
 
@@ -64,7 +41,7 @@ export function validateAlias(raw) {
   const value = (raw ?? '').trim();
   if (!value) return null; // Optional
   if (!ALIAS_REGEX.test(value)) {
-    return 'Alias must be 3–32 characters using letters, numbers, hyphens, or underscores.';
+    return 'Alias must be 2–32 characters using letters, numbers, hyphens, or underscores.';
   }
   return null;
 }

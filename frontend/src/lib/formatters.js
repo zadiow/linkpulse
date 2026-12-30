@@ -1,17 +1,7 @@
-export const PUBLIC_SHORT_URL = (
-  import.meta.env.VITE_PUBLIC_SHORT_URL || 'http://localhost:8000'
-).replace(/\/+$/, '');
-
-export const SHORT_DOMAIN = (() => {
-  try {
-    return new URL(PUBLIC_SHORT_URL).host;
-  } catch {
-    return PUBLIC_SHORT_URL;
-  }
-})();
+export const SHORT_DOMAIN = 'lpul.se';
 
 /**
- * Format a short alias into the display short URL (e.g. localhost:8000/launch26).
+ * Format a short alias into the display short URL (e.g. lpul.se/launch26).
  */
 export function formatShortUrl(alias) {
   return `${SHORT_DOMAIN}/${alias}`;
@@ -21,7 +11,7 @@ export function formatShortUrl(alias) {
  * Format a full clickable URL for previews and QR codes.
  */
 export function formatFullShortUrl(alias) {
-  return `${PUBLIC_SHORT_URL}/${alias}`;
+  return `https://${SHORT_DOMAIN}/${alias}`;
 }
 
 /**

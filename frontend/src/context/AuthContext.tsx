@@ -1,11 +1,5 @@
-import React, { createContext, useContext, useEffect } from 'react';
-import { apiClient } from '../api/client';
-import {
-  clearSession as clearStoreSession,
-  getSession,
-  setSession as setStoreSession,
-  useSession,
-} from '../store/sessionStore';
+import React, { createContext, useContext, useState } from 'react';
+import { setSession as setStoreSession, clearSession as clearStoreSession } from '../store/sessionStore';
 
 export interface AuthUser {
   id: string;
@@ -71,7 +65,22 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isAuthenticated, token } = useSession();
+  const [user, setUser] = useState<AuthUser | null>(() => readSessionUser());
+
+  const persistSession = (nextUser: AuthUser | null) => {
+    setUser(nextUser);
+    if (nextUser) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(nextUser));
+      setStoreSession({ user: nextUser, token: `mock_token_${nextUser.id}` });
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+      clearStoreSession();
+    }
+  };
+
+  const signup = async (payload: SignupPayload): Promise<AuthResult> => {
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const accounts = readStoredAccounts();
 
   useEffect(() => {
     if (USE_MOCK || !token || token.startsWith('mock_token_')) {

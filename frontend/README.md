@@ -22,9 +22,8 @@ Configure these in `frontend/.env` (see `.env.example`):
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `VITE_USE_MOCK` | `false` | Default is `false` (real FastAPI backend). Set to `true` to preview the UI using `src/api/mockAdapter.js` fake data without a backend. |
-| `VITE_API_URL` | `http://localhost:8000/api/v1/workspace` | Workspace API base URL when `VITE_USE_MOCK=false`. The FastAPI adapter is mounted at `/api/v1/workspace` alongside the legacy `/api/v1` API. |
-| `VITE_PUBLIC_SHORT_URL` | `http://localhost:8000` | Public base URL used for displayed short URLs and QR codes (`{VITE_PUBLIC_SHORT_URL}/{alias}`). |
+| `VITE_USE_MOCK` | `true` | When `true`, all API calls use `src/api/mockAdapter.js` with realistic fake data and an artificial delay. Set to `false` to call the real backend. |
+| `VITE_API_URL` | `http://localhost:8000` | Base URL for your FastAPI backend when `VITE_USE_MOCK=false`. |
 
 ## Routes
 
@@ -63,12 +62,10 @@ src/
 
 ## Connecting the Real FastAPI Backend
 
-1. Start the FastAPI backend from `backend/` (`uvicorn app.main:app --port 8000`).
-2. `frontend/.env` defaults already point to it (`VITE_USE_MOCK=false`, `VITE_API_URL=http://localhost:8000/api/v1/workspace`, `VITE_PUBLIC_SHORT_URL=http://localhost:8000`).
-3. Restart `npm run dev` (or rebuild). Authentication uses real JWT tokens stored in `sessionStore` (`/auth/login`, `/auth/register`, `/auth/me` relative to `VITE_API_URL`).
-4. `src/api/client.js` automatically attaches `Authorization: Bearer <token>` from `sessionStore` and clears the session on `401` responses.
-5. Expected endpoints (relative to `VITE_API_URL`):
-   - `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
+1. Set `VITE_USE_MOCK=false` and `VITE_API_URL=https://your-fastapi-host` in `frontend/.env`.
+2. Restart `npm run dev` (or rebuild).
+3. `src/api/client.js` automatically attaches `Authorization: Bearer <token>` from `sessionStore` and clears the session on `401` responses.
+4. Expected endpoints:
    - `GET /links`, `POST /links`
    - `GET /links/:id`, `PATCH /links/:id`, `DELETE /links/:id`
    - `GET /links/check-alias?alias=`
@@ -77,4 +74,4 @@ src/
    - `GET /analytics/breakdown?dimension=browser|os|device|country|referrer&range=&link_id=`
    - `GET /analytics/top-links?range=`
    - `GET /analytics/recent-clicks?limit=&link_id=`
-6. Expected link statuses: `ACTIVE`, `EXPIRED_BY_DATE`, `QUOTA_REACHED`, `DISABLED`.
+5. Expected link statuses: `ACTIVE`, `EXPIRED_BY_DATE`, `QUOTA_REACHED`, `DISABLED`.
