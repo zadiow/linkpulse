@@ -24,9 +24,13 @@ from app.domain.enums import DeviceType, GeoSource, LinkStatus, Role
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (Index("idx_users_email", func.lower(text("email")), unique=True),)
+    __table_args__ = (
+        Index("idx_users_email", func.lower(text("email")), unique=True),
+    )
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     email: Mapped[str] = mapped_column(Text, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[Role] = mapped_column(
@@ -44,10 +48,16 @@ class User(Base):
 class ShortLink(Base):
     __tablename__ = "short_links"
     __table_args__ = (
-        CheckConstraint("char_length(original_url) < 2048", name="chk_short_links_url_length"),
-        CheckConstraint("click_count >= 0", name="chk_short_links_click_count_non_negative"),
         CheckConstraint(
-            "max_clicks IS NULL OR max_clicks > 0", name="chk_short_links_max_clicks_positive"
+            "char_length(original_url) < 2048",
+            name="chk_short_links_url_length",
+        ),
+        CheckConstraint(
+            "click_count >= 0", name="chk_short_links_click_count_non_negative"
+        ),
+        CheckConstraint(
+            "max_clicks IS NULL OR max_clicks > 0",
+            name="chk_short_links_max_clicks_positive",
         ),
         CheckConstraint(
             "max_clicks IS NULL OR click_count <= max_clicks",
@@ -62,7 +72,9 @@ class ShortLink(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True
+    )
     code: Mapped[str] = mapped_column(String(32), nullable=False)
     original_url: Mapped[str] = mapped_column(Text, nullable=False)
     owner_id: Mapped[uuid.UUID] = mapped_column(
@@ -73,17 +85,28 @@ class ShortLink(Base):
         nullable=False,
         default=LinkStatus.ACTIVE,
     )
-    is_custom_alias: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_custom_alias: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     max_clicks: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    click_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    click_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
     )
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     owner: Mapped[User] = relationship(back_populates="links")
     click_events: Mapped[list["ClickEvent"]] = relationship(
@@ -93,17 +116,27 @@ class ShortLink(Base):
 
 class ClickEvent(Base):
     __tablename__ = "click_events"
-    __table_args__ = (Index("idx_click_events_link_time", "link_id", text("clicked_at DESC")),)
+    __table_args__ = (
+        Index(
+            "idx_click_events_link_time", "link_id", text("clicked_at DESC")
+        ),
+    )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True
+    )
     link_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("short_links.id", ondelete="CASCADE"), nullable=False
+        BigInteger,
+        ForeignKey("short_links.id", ondelete="CASCADE"),
+        nullable=False,
     )
     clicked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     ip_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    browser: Mapped[str] = mapped_column(Text, nullable=False, default="Unknown")
+    browser: Mapped[str] = mapped_column(
+        Text, nullable=False, default="Unknown"
+    )
     os: Mapped[str] = mapped_column(Text, nullable=False, default="Unknown")
     device_type: Mapped[DeviceType] = mapped_column(
         Enum(DeviceType, name="device_type", create_type=False),
