@@ -12,7 +12,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from app.db.session import make_engine  # noqa: E402
 
-EXPECTED_TABLES = {"users", "short_links", "click_events"}
+EXPECTED_TABLES = {"lp_users", "lp_short_links", "lp_clicks"}
 
 
 async def main() -> None:
@@ -20,7 +20,9 @@ async def main() -> None:
 
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
-        raise SystemExit("DATABASE_URL is not set. Copy backend/.env.example to backend/.env first.")
+        raise SystemExit(
+            "DATABASE_URL is not set. Copy backend/.env.example to backend/.env first."
+        )
 
     use_pgbouncer = os.getenv("DB_USE_PGBOUNCER", "false").lower() == "true"
     engine = make_engine(database_url, use_pgbouncer=use_pgbouncer)
@@ -42,7 +44,7 @@ async def main() -> None:
     print("Connection: OK")
     print(f"Found expected tables: {sorted(EXPECTED_TABLES & found)}")
     if missing:
-        print(f"Missing tables: {missing} (run supabase/migrations/0001_init.sql first)")
+        print(f"Missing tables: {missing} (run alembic upgrade head first)")
         raise SystemExit(1)
 
 

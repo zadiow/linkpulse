@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, AnimatePresence, useScroll, useSpring, useTransform } from 'framer-motion';
-import { Activity, Globe, QrCode, Sliders, Zap } from 'lucide-react';
+import { Activity, Globe, QrCode, Sliders } from 'lucide-react';
 import { SplitText } from './SplitText';
 
 gsap.registerPlugin(ScrollTrigger);
