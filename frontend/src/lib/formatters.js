@@ -1,11 +1,14 @@
-export const SHORT_DOMAIN = 'lpul.se';
+const RAW_PUBLIC_BASE = (import.meta.env.VITE_PUBLIC_BASE_URL || 'https://lpul.se').replace(/\/$/, '');
+
+export const PUBLIC_BASE_URL = RAW_PUBLIC_BASE;
+export const SHORT_DOMAIN = RAW_PUBLIC_BASE.replace(/^https?:\/\//, '');
 
 export function formatShortUrl(alias) {
   return `${SHORT_DOMAIN}/${alias}`;
 }
 
 export function formatFullShortUrl(alias) {
-  return `https://${SHORT_DOMAIN}/${alias}`;
+  return `${PUBLIC_BASE_URL}/${alias}`;
 }
 
 export function formatDate(iso) {
