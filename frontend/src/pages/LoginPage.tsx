@@ -39,7 +39,7 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    navigate('/app/shortener', { replace: true });
+    navigate('/dashboard', { replace: true });
   };
 
   return (
